@@ -1,17 +1,20 @@
 // src/middleware/auth.js
-const jwt = require('jsonwebtoken');
+import jwt from "jsonwebtoken";
+
 const JWT_SECRET = process.env.JWT_SECRET;
 
-module.exports = (req, res, next) => {
-  const auth = req.headers['authorization'];
-  if (!auth) return res.status(401).json({ error: 'No token' });
+export default function authMiddleware(req, res, next) {
+  const auth = req.headers.authorization || req.headers["authorization"];
+  if (!auth) return res.status(401).json({ error: "No token" });
 
-  const token = auth.split(' ')[1];
+  const token = auth.startsWith("Bearer ") ? auth.slice(7) : auth.split(" ")[1];
+  if (!token) return res.status(401).json({ error: "No token" });
+
   try {
     const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
-    next();
-  } catch {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    req.user = decoded; // decoded.id etc
+    return next();
+  } catch (e) {
+    return res.status(401).json({ error: "Invalid or expired token" });
   }
-};
+}

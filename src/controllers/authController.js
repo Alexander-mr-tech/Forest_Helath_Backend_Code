@@ -3,6 +3,8 @@ import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
+import fs from "fs";
+import path from "path";
 import { Op } from 'sequelize'; // ✅ ADDED MISSING IMPORT
 // Combined imports for cleaner code
 import User, { createUser, findUserByEmail, deleteUserById, findUserById } from '../models/userModel.js';
@@ -165,13 +167,13 @@ export const forgotPassword = async (req, res) => {
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: 'sikanderbakhat2017@gmail.com', 
-        pass: 'vglpnviwpxykrihl', 
+        user: process.env.EMAIL_USER,
+        pass: process.env.EMAIL_PASS, 
       },
     });
 
     const mailOptions = {
-      from: 'sikanderbakhat2017@gmail.com',
+      from: process.env.EMAIL_USER,
       to: email,
       subject: 'Password Reset Request',
       text: `You are receiving this because you (or someone else) have requested the reset of the password for your account.\n\n` +
@@ -300,40 +302,63 @@ export const updateProfile = async (req, res) => {
 // --- UPLOAD PROFILE IMAGE ---
 export const updateProfileImage = async (req, res) => {
   try {
-    const { userId } = req.body;
-    
-    // req.file contains the file info uploaded by Multer
-    if (!req.file) {
-      return res.status(400).json({ error: 'No file uploaded' });
-    }
+    const userId = req.user.id; // ✅ token se user id
+
+    if (!req.file) return res.status(400).json({ error: "No file uploaded" });
 
     const user = await User.findByPk(userId);
-    if (!user) {
-      return res.status(404).json({ error: 'User not found' });
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    // ✅ delete old image if exists
+    if (user.profile_image) {
+      const dir = process.env.PROFILE_IMAGES_DIR || "profile_images";
+      const oldPath = path.join(process.cwd(), dir, user.profile_image);
+      if (fs.existsSync(oldPath)) {
+        fs.unlinkSync(oldPath);
+      }
     }
 
-    // Save the relative path to the database
-    // Note: Use forward slashes for URLs even on Windows
-    const imagePath = `uploads/${req.file.filename}`;
-    
-    user.profile_image = imagePath;
+    // ✅ save new filename
+    user.profile_image = req.file.filename;
     await user.save();
 
-    // Construct full URL to return to frontend
-    // REPLACE localhost with your IP if testing on real phone
-    const fullUrl = `${req.protocol}://${req.get('host')}/${imagePath}`;
+    const imageUrl = `${req.protocol}://${req.get("host")}/profile_images/${req.file.filename}`;
 
     return res.status(200).json({
-      message: 'Image uploaded successfully',
-      imageUrl: fullUrl,
-      user: {
-        ...user.toJSON(), // ensures we return updated user
-        profile_image: imagePath 
-      }
+      message: "Image uploaded successfully",
+      imageUrl,
     });
-
   } catch (err) {
-    console.error('Upload Error:', err);
-    return res.status(500).json({ error: 'Internal Server Error' });
+    console.error("Upload Error:", err);
+    return res.status(500).json({ error: "Internal Server Error" });
   }
 };
+
+export const removeProfileImage = async (req, res) => {
+  try {
+    const userId = req.user.id; // ✅ token se
+
+    const user = await User.findByPk(userId);
+    if (!user) return res.status(404).json({ error: "User not found" });
+
+    if (user.profile_image) {
+      const dir = process.env.PROFILE_IMAGES_DIR || "profile_images";
+      const filePath = path.join(process.cwd(), dir, user.profile_image);
+      if (fs.existsSync(filePath)) {
+        fs.unlinkSync(filePath);
+      }
+    }
+
+    user.profile_image = null;
+    await user.save();
+
+    return res.status(200).json({ message: "Profile image removed successfully" });
+  } catch (err) {
+    console.error("Remove Image Error:", err);
+    return res.status(500).json({ error: "Internal Server Error" });
+  }
+};
+
+
+
+

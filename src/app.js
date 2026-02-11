@@ -14,35 +14,37 @@ import dendrometerRoutes from './routes/dendrometerRoutes.js';
 import fileTestRoutes from './routes/fileTestRoutes.js';
 import nodeRecordRoutes from './routes/nodeRecordRoutes.js';
 import fs from 'fs';
+import plotRoutes from './routes/plotRoutes.js';
+import './models/treeAssessmentModel.js';
+import treeAssessmentRoutes from './routes/treeAssessmentRoutes.js';
 import treeRoutes from './routes/treeImageRoutes.js';
-import plotRoutes from './routes/plotRoutes.js'; 
 
 
 dotenv.config();
 
-// ✅ 1. INITIALIZE APP FIRST
+// Initialize the app
 const app = express();
 
-// ✅ 2. MIDDLEWARE
-app.use(cors()); // Allow cross-origin requests
-app.use(express.json()); // Parse JSON bodies (replaces bodyParser.json)
+// Middleware
+app.use(cors());
+app.use(express.json()); // Parse JSON bodies
 
-// ✅ 3. STATIC FILES (IMAGES)
-// Serve 'uploads' folder (Pro fix: use process.cwd() to find root folder)
-app.use('/uploads', express.static(path.join(process.cwd(), 'uploads')));
-// Serve 'img' folder
-app.use('/img', express.static(path.join(process.cwd(), 'img'))); 
-
-
-if (!fs.existsSync('./uploads')) {
-    fs.mkdirSync('./uploads');
+// Ensure 'uploads' and 'profile_images' directories exist
+const uploadsDir = './uploads_model_images';
+const profileImagesDir = './profile_images';
+if (!fs.existsSync(uploadsDir)) {
+  fs.mkdirSync(uploadsDir, { recursive: true });
+}
+if (!fs.existsSync(profileImagesDir)) {
+  fs.mkdirSync(profileImagesDir, { recursive: true });
 }
 
-app.use('/uploads', express.static('uploads'));
+// Serve static files (images)
+app.use('/uploads_model_images', express.static(path.join(process.cwd(), 'uploads_model_images')));
+app.use("/profile_images", express.static(path.join(process.cwd(), process.env.PROFILE_IMAGES_DIR || "profile_images")));
 
 // Use the routes
-app.use('/api', treeRoutes);
-// ✅ 4. ROUTES
+app.use('/api', plotRoutes);
 app.use('/api', mobileImagesRoutes);
 app.use('/api', feedbackRoutes);
 app.use('/api', authRoutes);
@@ -53,10 +55,9 @@ app.use('/api', backupRoutes);
 app.use('/api', dendrometerRoutes);
 app.use('/api', nodeRecordRoutes);
 app.use('/api', fileTestRoutes);
-app.use('/api', plotRoutes);
-
-
-// ✅ 5. DATABASE SYNC & SERVER START
+app.use('/api', treeRoutes);
+app.use('/api', treeAssessmentRoutes);
+// Sync database and start the server
 sequelize.sync()
   .then(() => {
     console.log('Database synced');
